@@ -6,6 +6,9 @@
     "build": "next build",
     "start": "next start",
     "backup": "node scripts/backup.js",
+    "prisma:generate": "prisma generate --config prisma.config.ts",
+    "prebuild": "npm run prisma:generate",
+    "typecheck": "npm run prisma:generate && tsc --noEmit",
     "lint": "next lint",
     "hygiene:check": "node scripts/hygiene-check.mjs && npm run test:smoke && node --import tsx --test tests/schema-health.test.ts && node --import tsx --test tests/payment-reconciliation.test.ts",
     "hygiene:files": "node scripts/hygiene-check.mjs",
@@ -18,11 +21,14 @@
     "seed:e2e": "node ./scripts/seed-e2e.mjs"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "^7.8.0",
+    "@prisma/client": "^7.8.0",
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.49.8",
     "get-stream": "^8.0.0",
     "next": "^16.2.4",
     "pdfkit": "^0.13.0",
+    "pg": "^8.22.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "resend": "^3.0.0",
@@ -36,6 +42,7 @@
     "autoprefixer": "^10.4.21",
     "dotenv": "^17.4.2",
     "postcss": "^8.5.12",
+    "prisma": "^7.8.0",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.8.3"
   }

@@ -10,3 +10,6 @@ test-*.js
 
 # Keep CI workflow tracked at repository root
 # (app-level .gitignore should not block .github at repo root)
+
+# Prisma generated client (regenerated via prebuild)
+src/generated/prisma/
