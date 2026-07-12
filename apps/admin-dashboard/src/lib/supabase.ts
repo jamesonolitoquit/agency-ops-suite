@@ -149,7 +149,7 @@ export async function createProvisioningRun(data: {
     .insert([
       {
         client_id: data.clientId,
-        template: data.template,
+        template_type: data.template,
         domain: data.domain,
         status: 'pending',
       },
