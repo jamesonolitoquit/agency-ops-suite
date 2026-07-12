@@ -1,193 +1,371 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// ============================================================
+// LikhaOps Prisma Baseline — Phase 2A
+//
+// Maps to the existing Supabase public schema exactly.
+// This is an APPLICATION MAPPING, not a complete DDL authority.
+// Unsupported features (CHECK constraints, RLS, grants, pgcrypto,
+// generated columns) are maintained in supabase/schema.sql.
+// ============================================================
 
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
-// MODULE 1: Lead Intake + CRM
-model Lead {
-  id                String   @id @default(cuid())
-  name              String
-  email             String?
-  phone             String?
-  businessType      String   // e.g., "ecommerce", "consulting", "saas"
-  source            String   // "landing_page", "referral", "cold_outreach"
-  status            String   @default("new") // new/contacted/replied/closed/lost
-  notes             String?  // append-only or editable field
-  contactedAt       DateTime?
-  lastContactedAt   DateTime?
-  closedAt          DateTime?
-  convertedToClientId String? // FK to client if converted
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-
-  @@index([status])
-  @@index([createdAt])
-}
-
-// MODULE 2: Client System
+// ============================================================
+// CLIENTS
+// ============================================================
 model Client {
-  id                String   @id @default(cuid())
-  name              String
-  businessType      String
-  domain            String
-  plan              String   // "starter", "professional", "enterprise"
-  monthlyFee        Float    // in cents for precision
-  status            String   @default("active") // active/paused/churned
-  readyForDeploy    Boolean  @default(false) // SAFEGUARD: blocks deployment
-  liveUrl           String?  // e.g., "https://client.com"
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  name           String   @map("name")
+  businessType   String   @map("business_type")
+  domain         String   @map("domain")
+  plan           String   @map("plan") // CHECK: starter|growth|pro
+  monthlyFee     Decimal  @map("monthly_fee") @db.Decimal(12, 2)
+  billingCycle   String   @default("monthly") @map("billing_cycle") // CHECK: monthly|quarterly
+  status         String   @map("status") // CHECK: active|paused|churned
+  notes          String   @default("") @map("notes")
+  readyForDeploy Boolean  @default(false) @map("ready_for_deploy")
+  liveUrl        String   @default("") @map("live_url")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  // Relations
-  provisioning      ProvisioningRun[]
-  checklist         DeploymentChecklist[]
-  billing           Billing[]
-  requests          ClientRequest[]
-  reports           Report[]
+  billing             Billing[]
+  invoices            Invoice[]
+  contracts           Contract[]
+  requests            Request[]
+  clientRequests      ClientRequest[]
+  tasks               Task[]
+  assets              Asset[]
+  domains             Domain[]
+  maintenance         Maintenance[]
+  contentOutputs      ContentOutput[]
+  deploymentChecklist DeploymentChecklist?
+  provisioningRuns    ProvisioningRun[]
+  reportRuns          ReportRun[]
 
-  @@index([status])
-  @@index([readyForDeploy])
-  @@index([createdAt])
+  @@index([status], map: "clients_status_idx")
+  @@index([readyForDeploy], map: "clients_ready_for_deploy_idx")
+  @@index([createdAt], map: "clients_created_at_idx")
+  @@map("clients")
 }
 
-// MODULE 3: Provisioning System
-model ProvisioningRun {
-  id                String   @id @default(cuid())
-  clientId          String
-  client            Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  template          String   // which template was used
-  domain            String
-  status            String   @default("pending") // pending/in_progress/success/failed
-  errorMessage      String?  // SAFEGUARD: logged for debugging
-  outputPath        String?  // where the built site is stored
-  httpCheckPassed   Boolean? // SAFEGUARD: did site return 200?
-  createdAt         DateTime @default(now())
-  completedAt       DateTime?
-
-  @@index([clientId])
-  @@index([status])
-  @@index([createdAt])
-}
-
-// MODULE 4: Deployment Checklist
-model DeploymentChecklist {
-  id                String   @id @default(cuid())
-  clientId          String
-  client            Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  
-  // Checklist items (static config, one per client)
-  domainConnected   Boolean  @default(false)
-  sslActive         Boolean  @default(false)
-  ctaWorks          Boolean  @default(false)
-  mobileResponsive  Boolean  @default(false)
-  seoMetaTags       Boolean  @default(false)
-  
-  // Timestamps for each completion
-  domainConnectedAt DateTime?
-  sslActiveAt       DateTime?
-  ctaWorksAt        DateTime?
-  mobileResponsiveAt DateTime?
-  seoMetaTagsAt     DateTime?
-  
-  completionPercent Float   @default(0) // calculated field (0-100)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-
-  @@unique([clientId])
-  @@index([clientId])
-}
-
-// MODULE 5: Billing System
+// ============================================================
+// BILLING
+// ============================================================
 model Billing {
-  id                String   @id @default(cuid())
-  clientId          String
-  client            Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  
-  amount            Float    // monthly fee in cents
-  dueDate           DateTime
-  paid              Boolean  @default(false)
-  lastPaidAt        DateTime? // SAFEGUARD: track payment history
-  nextDueDate       DateTime? // auto-calculated
-  
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  clientId      String   @map("client_id") @db.Uuid
+  dueDate       DateTime @map("due_date") @db.Date
+  amount        Decimal  @default(0) @map("amount") @db.Decimal(12, 2)
+  paid          Boolean  @default(false) @map("paid")
+  paymentMethod String   @map("payment_method") // CHECK: gcash|bank
+  notes         String   @default("") @map("notes")
 
-  @@index([clientId])
-  @@index([dueDate])
-  @@index([paid])
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId], map: "billing_client_id_idx")
+  @@index([dueDate], map: "billing_due_date_idx")
+  @@index([paid], map: "billing_paid_idx")
+  @@map("billing")
 }
 
-// MODULE 6: Request Queue
+// ============================================================
+// INVOICES
+// ============================================================
+model Invoice {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  invoiceNumber String    @unique @map("invoice_number")
+  clientId      String    @map("client_id") @db.Uuid
+  project       String    @default("") @map("project")
+  status        String    @default("draft") @map("status") // CHECK: draft|sent|paid|overdue|canceled
+  subtotal      Decimal   @default(0) @map("subtotal") @db.Decimal(12, 2)
+  tax           Decimal   @default(0) @map("tax") @db.Decimal(12, 2)
+  discount      Decimal   @default(0) @map("discount") @db.Decimal(12, 2)
+  total         Decimal   @default(0) @map("total") @db.Decimal(12, 2)
+  dueDate       DateTime? @map("due_date") @db.Date
+  paidAt        DateTime? @map("paid_at") @db.Timestamptz(6)
+  notes         String    @default("") @map("notes")
+  metadata      Json      @default("{}") @map("metadata")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId], map: "invoices_client_id_idx")
+  @@index([status], map: "invoices_status_idx")
+  @@map("invoices")
+}
+
+// ============================================================
+// CONTRACTS
+// ============================================================
+model Contract {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  contractNumber String    @unique @map("contract_number")
+  clientId       String    @map("client_id") @db.Uuid
+  proposalId     String?   @map("proposal_id") @db.Uuid
+  invoiceId      String?   @map("invoice_id") @db.Uuid
+  contractType   String    @default("service") @map("contract_type")
+  status         String    @default("draft") @map("status") // CHECK: draft|sent|signed|expired
+  signedName     String?   @map("signed_name")
+  signedIp       String?   @map("signed_ip")
+  signedAt       DateTime? @map("signed_at") @db.Timestamptz(6)
+  fileUrl        String?   @map("file_url")
+  metadata       Json      @default("{}") @map("metadata")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  signingToken     String?   @map("signing_token")
+  signingExpiresAt DateTime? @map("signing_expires_at") @db.Timestamptz(6)
+  signedEmail      String?   @map("signed_email")
+  signatureData    String?   @map("signature_data")
+  viewedAt         DateTime? @map("viewed_at") @db.Timestamptz(6)
+  sentAt           DateTime? @map("sent_at") @db.Timestamptz(6)
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId], map: "contracts_client_idx")
+  @@index([status], map: "contracts_status_idx")
+  @@index([signingToken], map: "contracts_signing_token_idx")
+  @@index([signedAt], map: "contracts_signed_at_idx")
+  @@map("contracts")
+}
+
+// ============================================================
+// LEADS
+// ============================================================
+model Lead {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  name         String   @map("name")
+  businessType String   @map("business_type")
+  source       String   @map("source") // CHECK: facebook|google
+  status       String   @map("status") // CHECK: new|contacted|replied|closed
+  notes        String   @default("") @map("notes")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("leads")
+}
+
+// ============================================================
+// REQUESTS (legacy — used by src/lib/db.ts)
+// ============================================================
+model Request {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  clientId    String   @map("client_id") @db.Uuid
+  title       String   @map("title")
+  description String   @map("description")
+  status      String   @map("status") // CHECK: pending|in_progress|done
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId], map: "requests_client_id_idx")
+  @@map("requests")
+}
+
+// ============================================================
+// CLIENT_REQUESTS (active — used by agency-db.ts + app/ API routes)
+// ============================================================
 model ClientRequest {
-  id                String   @id @default(cuid())
-  clientId          String
-  client            Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  
-  title             String
-  description       String?
-  status            String   @default("pending") // pending/in_progress/done
-  priority          String   @default("medium") // low/medium/high
-  
-  createdAt         DateTime @default(now())
-  completedAt       DateTime?
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  clientId    String    @map("client_id") @db.Uuid
+  title       String    @map("title")
+  description String    @default("") @map("description")
+  status      String    @default("new") @map("status")
+  priority    String    @default("medium") @map("priority")
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  @@index([clientId])
-  @@index([status])
-  @@index([createdAt])
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId], map: "client_requests_client_id_idx")
+  @@index([status], map: "client_requests_status_idx")
+  @@index([createdAt], map: "client_requests_created_at_idx")
+  @@map("client_requests")
 }
 
-// MODULE 7: Reporting
-model Report {
-  id                String   @id @default(cuid())
-  clientId          String
-  client            Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  
-  periodStart       DateTime
-  periodEnd         DateTime
-  reportType        String   @default("monthly_summary")
-  periodLabel       String?
-  updatesCount      Int      @default(0) // requests completed in period
-  requestsCompleted Int      @default(0)
-  billingStatus     String?  // "paid", "pending", "overdue"
-  summary           String?
-  exportFormat      String   @default("json")
-  
-  createdAt         DateTime @default(now())
+// ============================================================
+// TASKS
+// ============================================================
+model Task {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  clientId    String?   @map("client_id") @db.Uuid
+  title       String    @map("title")
+  description String    @map("description")
+  status      String    @map("status") // CHECK: todo|in_progress|done
+  dueDate     DateTime? @map("due_date") @db.Date
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  @@index([clientId])
-  @@index([periodStart, periodEnd])
+  client Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  @@index([clientId], map: "tasks_client_id_idx")
+  @@map("tasks")
 }
 
-// MODULE 8: Backup System
-model BackupLog {
-  id                String   @id @default(cuid())
-  status            String   // "pending", "success", "failed"
-  filePath          String?  // path to backup file
-  fileExists        Boolean? // SAFEGUARD: validation check
-  errorMessage      String?
-  createdAt         DateTime @default(now())
+// ============================================================
+// ASSETS
+// ============================================================
+model Asset {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  clientId  String?  @map("client_id") @db.Uuid
+  name      String   @map("name")
+  assetUrl  String   @map("asset_url")
+  assetType String   @map("asset_type") // CHECK: image|video|document|other
+  notes     String   @default("") @map("notes")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  @@index([status])
-  @@index([createdAt])
+  client Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  @@map("assets")
 }
 
-// MODULE 9: Logging System (reference, actual logs go to files)
-model ApiLog {
-  id                String   @id @default(cuid())
-  level             String   // "info", "error"
-  message           String
-  meta              String?  // JSON stringified
-  context           String?  // "provisioning", "api", "backup"
-  createdAt         DateTime @default(now())
+// ============================================================
+// DOMAINS
+// ============================================================
+model Domain {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  clientId        String?  @map("client_id") @db.Uuid
+  domain          String   @map("domain")
+  registrar       String   @map("registrar")
+  hostingProvider String   @map("hosting_provider")
+  status          String   @map("status") // CHECK: active|expiring_soon|expired|pending_transfer
+  expiryDate      DateTime @map("expiry_date") @db.Date
+  autoRenew       Boolean  @default(false) @map("auto_renew")
+  notes           String   @default("") @map("notes")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  @@index([level])
-  @@index([context])
-  @@index([createdAt])
+  client Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  @@map("domains")
+}
+
+// ============================================================
+// MAINTENANCE
+// ============================================================
+model Maintenance {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  clientId      String   @map("client_id") @db.Uuid
+  uptimePercent Decimal  @map("uptime_percent") @db.Decimal(5, 2)
+  lastUpdatedAt DateTime @default(now()) @map("last_updated_at") @db.Timestamptz(6)
+  pendingTasks  Int      @default(0) @map("pending_tasks")
+  monthlyVisits Int      @default(0) @map("monthly_visits")
+  note          String   @default("") @map("note")
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@map("maintenance")
+}
+
+// ============================================================
+// CONTENT OUTPUTS
+// ============================================================
+model ContentOutput {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  clientId     String?  @map("client_id") @db.Uuid
+  businessType String   @map("business_type")
+  location     String   @map("location")
+  offer        String   @map("offer")
+  heroTitle    String   @map("hero_title")
+  heroSubtitle String   @map("hero_subtitle")
+  about        String   @map("about")
+  cta          String   @map("cta")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  client Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  @@map("content_outputs")
+}
+
+// ============================================================
+// DEPLOYMENT CHECKLISTS
+// ============================================================
+model DeploymentChecklist {
+  id       String @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  clientId String @unique @map("client_id") @db.Uuid
+
+  domainConnected  Boolean @default(false) @map("domain_connected")
+  sslActive        Boolean @default(false) @map("ssl_active")
+  ctaWorks         Boolean @default(false) @map("cta_works")
+  mobileResponsive Boolean @default(false) @map("mobile_responsive")
+  seoMetaTags      Boolean @default(false) @map("seo_meta_tags")
+
+  domainConnectedAt  DateTime? @map("domain_connected_at") @db.Timestamptz(6)
+  sslActiveAt        DateTime? @map("ssl_active_at") @db.Timestamptz(6)
+  ctaWorksAt         DateTime? @map("cta_works_at") @db.Timestamptz(6)
+  mobileResponsiveAt DateTime? @map("mobile_responsive_at") @db.Timestamptz(6)
+  seoMetaTagsAt      DateTime? @map("seo_meta_tags_at") @db.Timestamptz(6)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId], map: "deployment_checklists_client_id_idx")
+  @@map("deployment_checklists")
+}
+
+// ============================================================
+// PROVISIONING RUNS
+//
+// NOTE: The generated column `template` (stored generated from
+// `template_type`) is OMITTED. Prisma cannot write to generated
+// columns. Custom SQL in supabase/schema.sql maintains the
+// generated column definition.
+// ============================================================
+model ProvisioningRun {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  clientId     String?   @map("client_id") @db.Uuid
+  templateType String    @map("template_type")
+  domain       String    @map("domain")
+  status       String    @map("status") // CHECK: pending|success|failed
+  outputPath   String?   @map("output_path")
+  errorMessage String?   @map("error_message")
+  startedAt    DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  completedAt  DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  client Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  @@index([clientId], map: "provisioning_runs_client_id_idx")
+  @@index([status], map: "provisioning_runs_status_idx")
+  @@index([startedAt], map: "provisioning_runs_started_at_idx")
+  @@map("provisioning_runs")
+}
+
+// ============================================================
+// REPORT RUNS
+// ============================================================
+model ReportRun {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  clientId       String?   @map("client_id") @db.Uuid
+  periodStart    DateTime? @map("period_start") @db.Date
+  periodEnd      DateTime? @map("period_end") @db.Date
+  generatedAt    DateTime  @default(now()) @map("generated_at") @db.Timestamptz(6)
+  reportType     String    @default("manual") @map("report_type")
+  fileUrl        String?   @map("file_url")
+  reportSnapshot Json?     @map("report_snapshot")
+
+  client Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  @@map("report_runs")
+}
+
+// ============================================================
+// AUDIT LOGS
+// ============================================================
+model AuditLog {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id") @db.Uuid
+  action     String   @map("action")
+  summary    String   @map("summary")
+  metadata   Json     @default("{}") @map("metadata")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt(sort: Desc)], map: "audit_logs_created_at_idx")
+  @@index([entityType, createdAt(sort: Desc)], map: "audit_logs_entity_type_created_at_idx")
+  @@map("audit_logs")
 }
