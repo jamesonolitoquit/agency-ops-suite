@@ -4,7 +4,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -H 127.0.0.1",
     "backup": "node scripts/backup.js",
     "prisma:generate": "prisma generate --config prisma.config.ts",
     "prebuild": "npm run prisma:generate",

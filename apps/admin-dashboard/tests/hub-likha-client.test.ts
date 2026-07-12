@@ -27,9 +27,9 @@ import { LeadsListResponseSchema } from "../src/lib/hub-likha/schemas";
 // ── Test environment ──
 
 const TEST_ENV = {
-  HUB_LIKHA_BASE_URL: "https://hub.test",
-  HUB_LIKHA_OPS_KEY_ID: "likhaops-local-primary",
-  HUB_LIKHA_OPS_HMAC_SECRET: "client-test-secret-0123456789abcdef01234",
+  HUB_LIKHA_INTERNAL_BASE_URL: "https://hub.test",
+  HUB_LIKHA_INTEGRATION_KEY_ID: "likhaops-local-primary",
+  HUB_LIKHA_INTEGRATION_HMAC_SECRET: "client-test-secret-0123456789abcdef01234",
 };
 
 function setEnv(env: Partial<typeof TEST_ENV> | null) {
@@ -148,15 +148,15 @@ test("config reports missing env vars instead of crashing", () => {
   assert.equal(result.ok, false);
   if (!result.ok) {
     assert.deepEqual(result.missing.sort(), [
-      "HUB_LIKHA_BASE_URL",
-      "HUB_LIKHA_OPS_HMAC_SECRET",
-      "HUB_LIKHA_OPS_KEY_ID",
+      "HUB_LIKHA_INTEGRATION_HMAC_SECRET",
+      "HUB_LIKHA_INTEGRATION_KEY_ID",
+      "HUB_LIKHA_INTERNAL_BASE_URL",
     ]);
   }
 });
 
 test("config rejects non-URL base values", () => {
-  setEnv({ ...TEST_ENV, HUB_LIKHA_BASE_URL: "not a url" });
+  setEnv({ ...TEST_ENV, HUB_LIKHA_INTERNAL_BASE_URL: "not a url" });
   const result = getHubLikhaConfig();
   assert.equal(result.ok, false);
 });
@@ -183,7 +183,7 @@ test("hubGet parses a valid response and signs the request", async () => {
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "https://hub.test/api/internal/ops/v1/leads?limit=5");
   assert.ok(calls[0].headers[HEADER_SIGNATURE]);
-  assert.equal(calls[0].headers[HEADER_KEY_ID], TEST_ENV.HUB_LIKHA_OPS_KEY_ID);
+  assert.equal(calls[0].headers[HEADER_KEY_ID], TEST_ENV.HUB_LIKHA_INTEGRATION_KEY_ID);
 });
 
 test("hubGet maps 401 to auth_failed and never retries it", async () => {
@@ -301,6 +301,6 @@ test("errors never carry the signing secret", async () => {
       message: (err as Error).message,
       ...(err as object),
     });
-    assert.ok(!dump.includes(TEST_ENV.HUB_LIKHA_OPS_HMAC_SECRET));
+    assert.ok(!dump.includes(TEST_ENV.HUB_LIKHA_INTEGRATION_HMAC_SECRET));
   }
 });

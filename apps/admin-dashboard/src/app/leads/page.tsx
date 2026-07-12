@@ -84,7 +84,7 @@ function errorState(error: HubLikhaError) {
       return (
         <StateCard
           title="HUB Likha connection not configured"
-          body="This workstation has no HUB Likha integration credentials. Set HUB_LIKHA_BASE_URL, HUB_LIKHA_OPS_KEY_ID, and HUB_LIKHA_OPS_HMAC_SECRET in the local server environment (see the private network setup guide), then retry."
+          body="This workstation has no HUB Likha integration credentials. Set HUB_LIKHA_INTERNAL_BASE_URL, HUB_LIKHA_INTEGRATION_KEY_ID, and HUB_LIKHA_INTEGRATION_HMAC_SECRET in the local server environment (see the private network setup guide), then retry."
         />
       );
     case "auth_failed":

@@ -14,15 +14,15 @@ const STATIC_DIR = new URL("../.next/static", import.meta.url).pathname
   .replace(/^\/([A-Za-z]:)/, "$1");
 
 const FORBIDDEN = [
-  "HUB_LIKHA_OPS_HMAC_SECRET",
-  "HUB_LIKHA_OPS_KEY_ID",
-  "HUB_LIKHA_BASE_URL",
+  "HUB_LIKHA_INTEGRATION_HMAC_SECRET",
+  "HUB_LIKHA_INTEGRATION_KEY_ID",
+  "HUB_LIKHA_INTERNAL_BASE_URL",
   "X-LikhaOps-Signature",
   "hub-likha/config",
 ];
 
 // The actual secret value, if present in this shell, must never appear either.
-const liveSecret = process.env.HUB_LIKHA_OPS_HMAC_SECRET;
+const liveSecret = process.env.HUB_LIKHA_INTEGRATION_HMAC_SECRET;
 if (liveSecret && liveSecret.length >= 16) FORBIDDEN.push(liveSecret);
 
 function* walk(dir) {
