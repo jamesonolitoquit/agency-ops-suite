@@ -18,7 +18,9 @@
     "test:intake-live:raw": "node --test tests/intake-live.test.mjs",
     "test:e2e": "playwright test",
     "setup:e2e:auth-users": "node ./scripts/setup-e2e-auth-users.mjs",
-    "seed:e2e": "node ./scripts/seed-e2e.mjs"
+    "seed:e2e": "node ./scripts/seed-e2e.mjs",
+    "test:hub-client": "node --import tsx --test tests/hub-likha-client.test.ts",
+    "check:bundle-secrets": "node scripts/check-bundle-secrets.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
@@ -32,7 +34,8 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "resend": "^3.0.0",
-    "stripe": "^17.0.0"
+    "stripe": "^17.0.0",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@playwright/test": "^1.59.1",
