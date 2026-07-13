@@ -20,7 +20,8 @@
     "setup:e2e:auth-users": "node ./scripts/setup-e2e-auth-users.mjs",
     "seed:e2e": "node ./scripts/seed-e2e.mjs",
     "test:hub-client": "node --import tsx --test tests/hub-likha-client.test.ts",
-    "check:bundle-secrets": "node scripts/check-bundle-secrets.mjs"
+    "check:bundle-secrets": "node scripts/check-bundle-secrets.mjs",
+    "e2e:hub-live": "node --import tsx scripts/hub-live-e2e.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
