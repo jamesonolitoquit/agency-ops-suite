@@ -15,7 +15,25 @@ on:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: likhaops_ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/likhaops_ci_test?schema=public
 
     steps:
       - name: Checkout
@@ -24,17 +42,45 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Smoke tests
-        run: npm run test:smoke --workspace apps/admin-dashboard
+      - name: Generate Prisma client
+        run: npm run prisma:generate --workspace apps/admin-dashboard
+
+      - name: Type-check
+        run: npm run typecheck --workspace apps/admin-dashboard
 
       - name: Production build
         run: npm run build --workspace apps/admin-dashboard
+
+      - name: HUB client signing and contract tests
+        run: npm run test:hub-client --workspace apps/admin-dashboard
+
+      - name: Bundle secret scan
+        run: npm run check:bundle-secrets --workspace apps/admin-dashboard
+
+      - name: Create schema for health checks
+        working-directory: apps/admin-dashboard
+        run: npx prisma db push --skip-generate --config prisma.config.ts
+
+      - name: Start built server (localhost)
+        working-directory: apps/admin-dashboard
+        run: |
+          npm run start &
+          for i in $(seq 1 60); do
+            if curl -sf -o /dev/null http://127.0.0.1:3000/login; then echo "server ready"; break; fi
+            sleep 1
+          done
+
+      - name: Smoke tests
+        run: npm run test:smoke --workspace apps/admin-dashboard
+
+      - name: Hygiene checks
+        run: npm run hygiene:check --workspace apps/admin-dashboard
 
   security-audit:
     runs-on: ubuntu-latest
@@ -47,7 +93,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
